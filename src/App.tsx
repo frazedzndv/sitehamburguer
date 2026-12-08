@@ -31,12 +31,59 @@ function track(event: string, detail: Record<string, unknown> = {}) {
   window.dispatchEvent(new CustomEvent('will:conversion', { detail: { event, ...detail } }))
 }
 
-function OrderLink({ event, className = 'button', children, product }: { event: string; className?: string; children: React.ReactNode; product?: string }) {
-  return <a className={className} href="/pedido" data-conversion-event={event} onClick={() => track(event, product ? { product } : {})}>{children}</a>
+const ORDER_HASHES = new Set(['#/pedido', '#seu-pedido'])
+
+function isOrderHash(hash: string) {
+  const normalized = hash.replace(/\/+$/, '')
+  return ORDER_HASHES.has(normalized) || normalized.startsWith('#cardapio-')
 }
 
-function Brand() {
-  return <a className="brand" href="/" aria-label="Will Sanduíches — início"><span>W</span><strong>Will<small>Sanduíches</small></strong></a>
+function isOrderRoute() {
+  return isOrderHash(window.location.hash) || window.location.pathname.replace(/\/+$/, '').endsWith('/pedido')
+}
+
+function getBasePath() {
+  return window.location.pathname.replace(/\/pedido\/?$/, '/') || '/'
+}
+
+function scrollToTarget(sectionId?: string) {
+  if (!sectionId || sectionId === 'inicio') {
+    window.scrollTo({ top: 0, left: 0, behavior: sectionId ? 'smooth' : 'auto' })
+    return
+  }
+  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+}
+
+function navigateToOrder() {
+  const targetUrl = `${getBasePath()}#/pedido`
+  if (window.location.hash !== '#/pedido' || window.location.pathname.replace(/\/+$/, '').endsWith('/pedido')) {
+    history.pushState(null, '', targetUrl)
+  }
+  window.dispatchEvent(new CustomEvent('will:navigate', { detail: { orderPage: true } }))
+}
+
+function navigateToHome(sectionId?: string) {
+  const basePath = getBasePath()
+  const targetUrl = sectionId ? `${basePath}#${sectionId}` : basePath
+  history.pushState(null, '', targetUrl)
+  window.dispatchEvent(new CustomEvent('will:navigate', { detail: { orderPage: false, sectionId } }))
+}
+
+function OrderLink({ event, className = 'button', children, product, onNavigate }: { event: string; className?: string; children: React.ReactNode; product?: string; onNavigate?: () => void }) {
+  return <a className={className} href="#/pedido" data-conversion-event={event} onClick={clickEvent => {
+    clickEvent.preventDefault()
+    track(event, product ? { product } : {})
+    onNavigate?.()
+    navigateToOrder()
+  }}>{children}</a>
+}
+
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
+  return <a className="brand" href="#inicio" aria-label="Will Sanduíches — início" onClick={clickEvent => {
+    clickEvent.preventDefault()
+    onNavigate?.()
+    navigateToHome('inicio')
+  }}><span>W</span><strong>Will<small>Sanduíches</small></strong></a>
 }
 
 function Header({ orderPage = false }: { orderPage?: boolean }) {
@@ -59,11 +106,14 @@ function Header({ orderPage = false }: { orderPage?: boolean }) {
   }, [])
   return <header className={`site-header${scrolled || orderPage ? ' is-scrolled' : ''}`}>
     <div className="container nav-wrap">
-      <Brand />
+      <Brand onNavigate={() => setOpen(false)} />
       <button ref={toggleRef} type="button" className="menu-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="main-nav" aria-label={open ? 'Fechar menu' : 'Abrir menu'}>{open ? <X /> : <Menu />}</button>
       <nav id="main-nav" className={open ? 'nav open' : 'nav'} aria-label="Navegação principal">
-        <a href="/#inicio" onClick={() => setOpen(false)}>Início</a><a href="/#favoritos" onClick={() => setOpen(false)}>Favoritos</a><a href="/pedido" onClick={() => setOpen(false)}>Pedidos</a><a href="/#sobre" onClick={() => setOpen(false)}>Sobre</a>
-        <OrderLink event="order_click_header" className="button button-small">Pedir agora <ArrowRight size={17} /></OrderLink>
+        <a href="#inicio" onClick={event => { event.preventDefault(); setOpen(false); navigateToHome('inicio') }}>Início</a>
+        <a href="#favoritos" onClick={event => { event.preventDefault(); setOpen(false); navigateToHome('favoritos') }}>Favoritos</a>
+        <a href="#/pedido" onClick={event => { event.preventDefault(); setOpen(false); navigateToOrder() }}>Pedidos</a>
+        <a href="#sobre" onClick={event => { event.preventDefault(); setOpen(false); navigateToHome('sobre') }}>Sobre</a>
+        <OrderLink event="order_click_header" className="button button-small" onNavigate={() => setOpen(false)}>Pedir agora <ArrowRight size={17} /></OrderLink>
       </nav>
     </div>
   </header>
@@ -101,9 +151,9 @@ function MenuCatalog({ items, onAdd }: { items: OrderItem[]; onAdd: (name: strin
   return <div className="menu-catalog">
     <div className="menu-bar">
       <nav className="menu-nav" aria-label="Categorias do cardápio">
-        {categories.map((category, index) => <a key={category} href={`#cardapio-${menuAnchors[index].id}`}>{menuAnchors[index].label}</a>)}
+        {categories.map((category, index) => <a key={category} href={`#cardapio-${menuAnchors[index].id}`} onClick={event => { event.preventDefault(); scrollToTarget(`cardapio-${menuAnchors[index].id}`) }}>{menuAnchors[index].label}</a>)}
       </nav>
-      <a className="menu-cart-jump" href="#seu-pedido" aria-label={`Ir para seu pedido: ${totalItems} ${totalItems === 1 ? 'item' : 'itens'}, total ${money.format(total)}`}><ShoppingBag size={16} /><span>{totalItems} {totalItems === 1 ? 'item' : 'itens'}</span><strong>{money.format(total)}</strong></a>
+      <a className="menu-cart-jump" href="#seu-pedido" onClick={event => { event.preventDefault(); scrollToTarget('seu-pedido') }} aria-label={`Ir para seu pedido: ${totalItems} ${totalItems === 1 ? 'item' : 'itens'}, total ${money.format(total)}`}><ShoppingBag size={16} /><span>{totalItems} {totalItems === 1 ? 'item' : 'itens'}</span><strong>{money.format(total)}</strong></a>
     </div>
     {categories.map((category, index) => {
       const categoryProducts = products.filter(product => product.category === category)
@@ -252,7 +302,7 @@ function FinalCta() {
 }
 
 function Footer() {
-  return <footer><div className="container footer-grid"><Brand /><nav aria-label="Links do rodapé"><a href="/#favoritos">Favoritos</a><a href="/pedido">Pedidos</a><a href="/#sobre">Sobre</a><OrderLink event="order_click_footer" className="footer-link">Pedir no WhatsApp <ArrowRight size={14} /></OrderLink></nav></div><div className="container footer-bottom"><p>© {new Date().getFullYear()} Will Sanduíches</p><p>Juiz de Fora · MG</p></div></footer>
+  return <footer><div className="container footer-grid"><Brand /><nav aria-label="Links do rodapé"><a href="#favoritos" onClick={event => { event.preventDefault(); navigateToHome('favoritos') }}>Favoritos</a><a href="#/pedido" onClick={event => { event.preventDefault(); navigateToOrder() }}>Pedidos</a><a href="#sobre" onClick={event => { event.preventDefault(); navigateToHome('sobre') }}>Sobre</a><OrderLink event="order_click_footer" className="footer-link">Pedir no WhatsApp <ArrowRight size={14} /></OrderLink></nav></div><div className="container footer-bottom"><p>© {new Date().getFullYear()} Will Sanduíches</p><p>Juiz de Fora · MG</p></div></footer>
 }
 
 function MobileOrder() {
@@ -271,13 +321,47 @@ function MobileOrder() {
 }
 
 export default function App() {
+  const [isOrderPage, setIsOrderPage] = useState(isOrderRoute)
+  const isOrderPageRef = useRef(isOrderPage)
+  isOrderPageRef.current = isOrderPage
+  const pendingSectionRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    const syncRoute = () => setIsOrderPage(isOrderRoute())
+    const handleNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ orderPage: boolean; sectionId?: string }>).detail
+      if (!detail.orderPage && !isOrderPageRef.current) {
+        pendingSectionRef.current = undefined
+        scrollToTarget(detail.sectionId)
+        return
+      }
+      pendingSectionRef.current = detail.sectionId
+      setIsOrderPage(detail.orderPage)
+    }
+    window.addEventListener('popstate', syncRoute)
+    window.addEventListener('hashchange', syncRoute)
+    window.addEventListener('will:navigate', handleNavigate)
+    return () => {
+      window.removeEventListener('popstate', syncRoute)
+      window.removeEventListener('hashchange', syncRoute)
+      window.removeEventListener('will:navigate', handleNavigate)
+    }
+  }, [])
+
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+    const targetSection = !isOrderPage
+      ? (pendingSectionRef.current ?? (window.location.hash ? window.location.hash.slice(1) : undefined))
+      : undefined
+    pendingSectionRef.current = undefined
+    if (targetSection) {
+      requestAnimationFrame(() => scrollToTarget(targetSection))
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) return
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => entry.isIntersecting && entry.target.classList.add('is-visible')), { threshold: .12 })
-    document.querySelectorAll('.section, .desire').forEach(element => observer.observe(element))
+    const observer = reduced ? null : new IntersectionObserver(entries => entries.forEach(entry => entry.isIntersecting && entry.target.classList.add('is-visible')), { threshold: .12 })
+    if (observer) document.querySelectorAll('.section, .desire').forEach(element => observer.observe(element))
     let frame = 0
     const progress = () => {
       if (frame) return
@@ -289,9 +373,9 @@ export default function App() {
     }
     progress()
     window.addEventListener('scroll', progress, { passive: true })
-    return () => { observer.disconnect(); window.removeEventListener('scroll', progress); cancelAnimationFrame(frame) }
-  }, [])
-  const isOrderPage = window.location.pathname.replace(/\/+$/, '') === '/pedido'
+    return () => { observer?.disconnect(); window.removeEventListener('scroll', progress); cancelAnimationFrame(frame) }
+  }, [isOrderPage])
+
   if (isOrderPage) return <><i className="page-progress" aria-hidden="true" /><Header orderPage /><main className="order-page"><OrderSection /></main><Footer /></>
   return <><i className="page-progress" aria-hidden="true" /><Header /><main><Hero /><Favorites /><BrandStory /><Process /><DesireBanner /><FinalCta /></main><Footer /><MobileOrder /></>
 }
