@@ -16,7 +16,7 @@ Clientes da Will Sanduíches, em Juiz de Fora, que desejam conhecer o cardápio 
 
 ## Product Purpose
 
-Funcionar como a fachada digital da Will Sanduíches: gerar desejo, apresentar a marca e seus favoritos, construir confiança e encaminhar o visitante ao InstaDelivery para concluir o pedido.
+Funcionar como a fachada digital da Will Sanduíches: gerar desejo, apresentar a marca e seus favoritos, construir confiança e permitir que o visitante monte o pedido para envio completo ao WhatsApp.
 
 ## Positioning
 
@@ -24,13 +24,13 @@ Uma vitrine digital direta e cuidadosa do cardápio real da Will Sanduíches, se
 
 ## Operating Context
 
-O visitante chega principalmente pelo celular, conhece a marca e alguns produtos em destaque e conclui o pedido em https://instadelivery.com.br/willsanduiches.
+O visitante chega principalmente pelo celular, conhece a marca, escolhe itens no cardápio e envia o pedido detalhado pelo WhatsApp oficial da Will Sanduíches.
 
 ## Capabilities and Constraints
 
 - Sete categorias e 49 produtos continuam preservados em `cardapio-will-sanduiches.md`, mas a landing exibe apenas três favoritos reais.
-- A landing não replica busca, filtros, adicionais, carrinho ou pagamento.
-- O site não implementa checkout nem personalização própria dos pedidos.
+- A landing oferece seleção de produtos por categoria, cesta, quantidades e observações por item.
+- O pedido é enviado pelo WhatsApp com itens, especificações do cardápio, observações, nome, modalidade e endereço quando for entrega; não há pagamento online.
 - Informações de endereço, horário e redes sociais não foram fornecidas e não devem ser inventadas.
 - As opções de adicionais são apenas notas de implementação e não aparecem na interface.
 

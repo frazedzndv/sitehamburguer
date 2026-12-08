@@ -1,19 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ExternalLink, Flame, Menu, ShieldCheck, X } from 'lucide-react'
-import { products } from './data/menu'
+import { ArrowRight, Flame, Menu, MessageCircle, Minus, Plus, ShieldCheck, ShoppingBag, Trash2, X } from 'lucide-react'
+import { categories, products, type Product } from './data/menu'
 import heroBurger from './assets/hero-cheeseburger-triplo.png'
 import rusticBurger from './assets/hamburguer-rustico.png'
 
 const links = {
-  delivery: 'https://instadelivery.com.br/willsanduiches',
-  whatsapp: '',
-  instagram: '',
-  maps: '',
-  products: {} as Record<string, string>,
+  whatsapp: '5532998474673',
 }
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const favoriteNames = ['Triplo Cheese', 'Monster Bacon', 'Double Melt']
+const menuAnchors = [
+  { id: 'novidades', label: 'Novidades' },
+  { id: 'chedar', label: 'Cheddar' },
+  { id: 'pao-com-carne', label: 'Pão com Carne' },
+  { id: 'burguers', label: 'Burguers' },
+  { id: 'sobremesas', label: 'Sobremesas' },
+  { id: 'bebidas', label: 'Bebidas' },
+  { id: 'molhos', label: 'Molhos' },
+] as const
+type OrderItem = Product & { id: string; quantity: number; notes: string }
+type PaymentMethod = 'Cartão' | 'Pix' | 'Dinheiro'
 
 declare global {
   interface Window { dataLayer?: Array<Record<string, unknown>> }
@@ -25,15 +32,14 @@ function track(event: string, detail: Record<string, unknown> = {}) {
 }
 
 function OrderLink({ event, className = 'button', children, product }: { event: string; className?: string; children: React.ReactNode; product?: string }) {
-  const href = product ? links.products[product] || links.delivery : links.delivery
-  return <a className={className} href={href} target="_blank" rel="noreferrer" data-conversion-event={event} onClick={() => track(event, product ? { product } : {})}>{children}</a>
+  return <a className={className} href="/pedido" data-conversion-event={event} onClick={() => track(event, product ? { product } : {})}>{children}</a>
 }
 
 function Brand() {
-  return <a className="brand" href="#inicio" aria-label="Will Sanduíches — início"><span>W</span><strong>Will<small>Sanduíches</small></strong></a>
+  return <a className="brand" href="/" aria-label="Will Sanduíches — início"><span>W</span><strong>Will<small>Sanduíches</small></strong></a>
 }
 
-function Header() {
+function Header({ orderPage = false }: { orderPage?: boolean }) {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -51,13 +57,13 @@ function Header() {
     window.addEventListener('resize', closeAtDesktop)
     return () => { window.removeEventListener('scroll', update); window.removeEventListener('keydown', close); window.removeEventListener('resize', closeAtDesktop) }
   }, [])
-  return <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
+  return <header className={`site-header${scrolled || orderPage ? ' is-scrolled' : ''}`}>
     <div className="container nav-wrap">
       <Brand />
       <button ref={toggleRef} type="button" className="menu-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="main-nav" aria-label={open ? 'Fechar menu' : 'Abrir menu'}>{open ? <X /> : <Menu />}</button>
       <nav id="main-nav" className={open ? 'nav open' : 'nav'} aria-label="Navegação principal">
-        <a href="#inicio" onClick={() => setOpen(false)}>Início</a><a href="#favoritos" onClick={() => setOpen(false)}>Favoritos</a><a href="#sobre" onClick={() => setOpen(false)}>Sobre</a>
-        <OrderLink event="delivery_click_header" className="button button-small">Pedir agora <ArrowRight size={17} /></OrderLink>
+        <a href="/#inicio" onClick={() => setOpen(false)}>Início</a><a href="/#favoritos" onClick={() => setOpen(false)}>Favoritos</a><a href="/pedido" onClick={() => setOpen(false)}>Pedidos</a><a href="/#sobre" onClick={() => setOpen(false)}>Sobre</a>
+        <OrderLink event="order_click_header" className="button button-small">Pedir agora <ArrowRight size={17} /></OrderLink>
       </nav>
     </div>
   </header>
@@ -84,15 +90,145 @@ function Favorites() {
     <div className="section-intro"><h2>Os favoritos<br /><em>da casa.</em></h2><p>Três escolhas reais para conhecer o cardápio da Will antes de seguir para o delivery.</p></div>
     <div className="favorite-list">{favorites.map((product, index) => product && <article className="favorite-item" key={product.name}>
       <div className={`favorite-media media-${index}`}><div className="photo-pending" aria-label={`Fotografia de ${product.name} ainda não fornecida`}><span>W</span><small>Foto oficial em breve</small></div></div>
-      <div className="favorite-copy"><p>{product.category}</p><h3>{product.name}</h3><div className="favorite-description">{product.description}</div><strong>{money.format(product.price)}</strong><OrderLink event="delivery_click_product" className="text-link" product={product.name}>Ver no delivery <ExternalLink size={15} /></OrderLink></div>
+      <div className="favorite-copy"><p>{product.category}</p><h3>{product.name}</h3><div className="favorite-description">{product.description}</div><strong>{money.format(product.price)}</strong><OrderLink event="order_click_product" className="text-link" product={product.name}>Adicionar ao pedido <ArrowRight size={15} /></OrderLink></div>
     </article>)}</div>
+  </div></section>
+}
+
+function MenuCatalog({ items, onAdd }: { items: OrderItem[]; onAdd: (name: string) => void }) {
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  return <div className="menu-catalog">
+    <div className="menu-bar">
+      <nav className="menu-nav" aria-label="Categorias do cardápio">
+        {categories.map((category, index) => <a key={category} href={`#cardapio-${menuAnchors[index].id}`}>{menuAnchors[index].label}</a>)}
+      </nav>
+      <a className="menu-cart-jump" href="#seu-pedido" aria-label={`Ir para seu pedido: ${totalItems} ${totalItems === 1 ? 'item' : 'itens'}, total ${money.format(total)}`}><ShoppingBag size={16} /><span>{totalItems} {totalItems === 1 ? 'item' : 'itens'}</span><strong>{money.format(total)}</strong></a>
+    </div>
+    {categories.map((category, index) => {
+      const categoryProducts = products.filter(product => product.category === category)
+      return <section className="menu-category" id={`cardapio-${menuAnchors[index].id}`} key={category} aria-labelledby={`cardapio-title-${index}`}>
+        <div className="menu-category-head"><h3 id={`cardapio-title-${index}`}>{category}</h3><span>{categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'itens'}</span></div>
+        <div className="menu-grid">{categoryProducts.map(product => {
+          const inCart = items.reduce((sum, item) => sum + (item.name === product.name ? item.quantity : 0), 0)
+          return <article className="menu-card" key={product.name}>
+            <h4>{product.name}</h4>
+            {product.description && <p>{product.description}</p>}
+            <div className="menu-card-foot"><strong>{money.format(product.price)}</strong><button type="button" className="menu-add" onClick={() => onAdd(product.name)} aria-label={`Adicionar ${product.name} ao pedido${inCart ? `, ${inCart} já no pedido` : ''}`}>{inCart > 0 && <span className="menu-add-count" aria-hidden="true">{inCart}</span>}<Plus size={16} /> Adicionar</button></div>
+          </article>
+        })}</div>
+      </section>
+    })}
+  </div>
+}
+
+function OrderSection() {
+  const [items, setItems] = useState<OrderItem[]>([])
+  const [customerName, setCustomerName] = useState('')
+  const [fulfillment, setFulfillment] = useState<'Entrega' | 'Retirada'>('Entrega')
+  const [cep, setCep] = useState('')
+  const [street, setStreet] = useState('')
+  const [houseNumber, setHouseNumber] = useState('')
+  const [complement, setComplement] = useState('')
+  const [payment, setPayment] = useState<PaymentMethod>('Cartão')
+  const [needsChange, setNeedsChange] = useState(false)
+  const [changeFor, setChangeFor] = useState('')
+  const [generalNotes, setGeneralNotes] = useState('')
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+  const formatCep = (value: string) => value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2')
+  const parseChange = (value: string) => {
+    const cleaned = value.replace(/[^\d.,]/g, '')
+    return Number(cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned)
+  }
+  const choosePayment = (method: PaymentMethod) => {
+    setPayment(method)
+    if (method !== 'Dinheiro') { setNeedsChange(false); setChangeFor('') }
+  }
+
+  const addProduct = (name: string) => {
+    const product = products.find(item => item.name === name)
+    if (!product) return
+    setItems(current => {
+      const existing = current.find(item => item.name === product.name)
+      if (existing) return current.map(item => item.name === product.name ? { ...item, quantity: item.quantity + 1 } : item)
+      return [...current, { ...product, id: `${product.name}-${Date.now()}`, quantity: 1, notes: '' }]
+    })
+    track('order_add_item', { product: product.name })
+  }
+  const updateItem = (id: string, changes: Partial<OrderItem>) => setItems(current => current.map(item => item.id === id ? { ...item, ...changes } : item))
+  const changeQuantity = (id: string, value: number) => setItems(current => current.flatMap(item => item.id !== id ? [item] : value > 0 ? [{ ...item, quantity: value }] : []))
+  const sendWhatsApp = () => {
+    if (!items.length) return
+    if (!customerName.trim()) { document.getElementById('order-name')?.focus(); return }
+    if (fulfillment === 'Entrega') {
+      if (cep.replace(/\D/g, '').length !== 8) { document.getElementById('order-cep')?.focus(); return }
+      if (!street.trim()) { document.getElementById('order-street')?.focus(); return }
+      if (!houseNumber.trim()) { document.getElementById('order-number')?.focus(); return }
+    }
+    const changeValue = parseChange(changeFor)
+    if (payment === 'Dinheiro' && needsChange && (!changeFor.trim() || !Number.isFinite(changeValue) || changeValue <= 0)) { document.getElementById('order-change')?.focus(); return }
+    const lines = items.map((item, index) => [
+      `${index + 1}. ${item.quantity}x ${item.name} — ${money.format(item.price * item.quantity)}`,
+      `   Especificação: ${item.description || 'Conforme cardápio.'}`,
+      item.notes.trim() ? `   Observação: ${item.notes.trim()}` : '',
+    ].filter(Boolean).join('\n'))
+    const message = [
+      'Olá, Will Sanduíches! Quero fazer um pedido:',
+      '', ...lines, '', `Total dos itens: ${money.format(total)}`,
+      `Tipo: ${fulfillment}`,
+      `Cliente: ${customerName.trim()}`,
+      fulfillment === 'Entrega' ? `Endereço: CEP ${cep.trim()} · ${street.trim()}, ${houseNumber.trim()}${complement.trim() ? ` · ${complement.trim()}` : ''}` : '',
+      `Pagamento: ${payment}`,
+      payment === 'Dinheiro' && needsChange ? `Troco para: ${money.format(changeValue)}` : '',
+      generalNotes.trim() ? `Observações gerais: ${generalNotes.trim()}` : '',
+    ].filter(Boolean).join('\n')
+    track('whatsapp_order_sent', { items: items.length, total, fulfillment, payment })
+    window.open(`https://wa.me/${links.whatsapp}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  return <section id="pedido" className="order-section section"><div className="container">
+    <div className="section-intro"><h2>Monte seu<br /><em>pedido.</em></h2><p>Explore o cardápio, escolha seus itens e envie o pedido completo direto para a equipe pelo WhatsApp.</p></div>
+    <div className="order-layout">
+      <MenuCatalog items={items} onAdd={addProduct} />
+      <div className="order-cart" id="seu-pedido" aria-live="polite"><div className="order-cart-heading"><h3><ShoppingBag size={20} /> Seu pedido</h3><span>{items.reduce((sum, item) => sum + item.quantity, 0)} {items.reduce((sum, item) => sum + item.quantity, 0) === 1 ? 'item' : 'itens'}</span></div>{items.length ? <div className="order-items">{items.map(item => <article className="order-item" key={item.id}><div><h4>{item.name}</h4><p>{item.description || 'Conforme cardápio.'}</p><strong>{money.format(item.price * item.quantity)}</strong></div><div className="order-item-controls"><div className="quantity-control" aria-label={`Quantidade de ${item.name}`}><button type="button" onClick={() => changeQuantity(item.id, item.quantity - 1)} aria-label={`Diminuir ${item.name}`}><Minus size={15} /></button><span>{item.quantity}</span><button type="button" onClick={() => changeQuantity(item.id, item.quantity + 1)} aria-label={`Aumentar ${item.name}`}><Plus size={15} /></button></div><button type="button" className="remove-item" onClick={() => setItems(current => current.filter(product => product.id !== item.id))} aria-label={`Remover ${item.name}`}><Trash2 size={17} /></button></div><label className="item-note"><span>Observação deste item</span><input value={item.notes} onChange={event => updateItem(item.id, { notes: event.target.value })} placeholder="Ex.: sem cebola, ponto da carne..." /></label></article>)}</div> : <p className="order-empty">Seu pedido começa aqui. Escolha um item no cardápio para adicionar à cesta.</p>}<div className="order-total"><span>Total dos itens</span><strong>{money.format(total)}</strong></div></div>
+      <form className="order-details" onSubmit={event => { event.preventDefault(); sendWhatsApp() }}>
+        <h3>Dados para o pedido</h3>
+        <label>Seu nome<input id="order-name" value={customerName} onChange={event => setCustomerName(event.target.value)} required placeholder="Como podemos te chamar?" /></label>
+        <fieldset><legend>Como você prefere receber?</legend><label><input type="radio" name="fulfillment" checked={fulfillment === 'Entrega'} onChange={() => setFulfillment('Entrega')} /> Entrega</label><label><input type="radio" name="fulfillment" checked={fulfillment === 'Retirada'} onChange={() => setFulfillment('Retirada')} /> Retirada</label></fieldset>
+        {fulfillment === 'Entrega' && <fieldset className="address-fields">
+          <legend>Endereço de entrega</legend>
+          <label>CEP<input id="order-cep" value={cep} onChange={event => setCep(formatCep(event.target.value))} inputMode="numeric" maxLength={9} required placeholder="00000-000" /></label>
+          <label>Rua<input id="order-street" value={street} onChange={event => setStreet(event.target.value)} required placeholder="Rua, avenida..." /></label>
+          <div className="address-row">
+            <label>Número<input id="order-number" value={houseNumber} onChange={event => setHouseNumber(event.target.value)} required placeholder="Nº" /></label>
+            <label>Complemento<input id="order-complement" value={complement} onChange={event => setComplement(event.target.value)} placeholder="Apto, bloco ou referência" /></label>
+          </div>
+        </fieldset>}
+        <fieldset className="payment-fields">
+          <legend>Forma de pagamento</legend>
+          <div className="payment-options">
+            <label><input type="radio" name="payment" checked={payment === 'Cartão'} onChange={() => choosePayment('Cartão')} /> Cartão</label>
+            <label><input type="radio" name="payment" checked={payment === 'Pix'} onChange={() => choosePayment('Pix')} /> Pix</label>
+            <label><input type="radio" name="payment" checked={payment === 'Dinheiro'} onChange={() => choosePayment('Dinheiro')} /> Dinheiro</label>
+          </div>
+          {payment === 'Dinheiro' && <>
+            <label className="change-check"><input type="checkbox" checked={needsChange} onChange={event => { setNeedsChange(event.target.checked); if (!event.target.checked) setChangeFor('') }} /> Precisa de troco?</label>
+            {needsChange && <label>Troco para quanto?<input id="order-change" value={changeFor} onChange={event => setChangeFor(event.target.value)} inputMode="decimal" required placeholder="Ex.: 100,00" /></label>}
+          </>}
+        </fieldset>
+        <label>Observações gerais<textarea value={generalNotes} onChange={event => setGeneralNotes(event.target.value)} placeholder="Ex.: ponto de referência ou preferência geral" /></label>
+        <button className="button order-send" type="submit" disabled={!items.length}>Enviar pedido no WhatsApp <MessageCircle size={18} /></button>
+        <p>O total é uma referência dos itens escolhidos. A confirmação final será feita pela equipe.</p>
+      </form>
+    </div>
   </div></section>
 }
 
 function BrandStory() {
   return <section id="sobre" className="brand-story section"><div className="container story-grid">
     <div className="story-image"><img src={rusticBurger} width="1254" height="1254" loading="lazy" alt="Hambúrguer artesanal com queijo, bacon e cebola grelhada" /></div>
-    <div className="story-copy"><h2>Do cardápio<br /><em>para o seu pedido.</em></h2><p>A Will reúne sanduíches artesanais, clássicos, bebidas, sobremesas e molhos. Aqui você conhece a marca; no delivery, escolhe e conclui o pedido.</p><OrderLink event="delivery_click_story" className="text-link light">Ver cardápio no delivery <ExternalLink size={16} /></OrderLink></div>
+    <div className="story-copy"><h2>Do cardápio<br /><em>para o seu pedido.</em></h2><p>A Will reúne sanduíches artesanais, clássicos, bebidas, sobremesas e molhos. Aqui você conhece a marca; no delivery, escolhe e conclui o pedido.</p><OrderLink event="order_click_story" className="text-link light">Montar pedido <ArrowRight size={16} /></OrderLink></div>
   </div></section>
 }
 
@@ -116,7 +252,7 @@ function FinalCta() {
 }
 
 function Footer() {
-  return <footer><div className="container footer-grid"><Brand /><nav aria-label="Links do rodapé"><a href="#favoritos">Favoritos</a><a href="#sobre">Sobre</a><OrderLink event="delivery_click_footer" className="footer-link">Delivery <ExternalLink size={14} /></OrderLink></nav></div><div className="container footer-bottom"><p>© {new Date().getFullYear()} Will Sanduíches</p><p>Juiz de Fora · MG</p></div></footer>
+  return <footer><div className="container footer-grid"><Brand /><nav aria-label="Links do rodapé"><a href="/#favoritos">Favoritos</a><a href="/pedido">Pedidos</a><a href="/#sobre">Sobre</a><OrderLink event="order_click_footer" className="footer-link">Pedir no WhatsApp <ArrowRight size={14} /></OrderLink></nav></div><div className="container footer-bottom"><p>© {new Date().getFullYear()} Will Sanduíches</p><p>Juiz de Fora · MG</p></div></footer>
 }
 
 function MobileOrder() {
@@ -155,5 +291,7 @@ export default function App() {
     window.addEventListener('scroll', progress, { passive: true })
     return () => { observer.disconnect(); window.removeEventListener('scroll', progress); cancelAnimationFrame(frame) }
   }, [])
+  const isOrderPage = window.location.pathname.replace(/\/+$/, '') === '/pedido'
+  if (isOrderPage) return <><i className="page-progress" aria-hidden="true" /><Header orderPage /><main className="order-page"><OrderSection /></main><Footer /></>
   return <><i className="page-progress" aria-hidden="true" /><Header /><main><Hero /><Favorites /><BrandStory /><Process /><DesireBanner /><FinalCta /></main><Footer /><MobileOrder /></>
 }
